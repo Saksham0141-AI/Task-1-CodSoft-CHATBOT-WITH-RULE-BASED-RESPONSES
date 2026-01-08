@@ -1,0 +1,463 @@
+import java.util.Scanner;
+import java.util.Random;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+public class AdvancedChatbot {
+    
+    // Store conversation context
+    private static Map<String, String> userContext = new HashMap<>();
+    private static String userName = null;
+    private static int conversationTurns = 0;
+    private static Random random = new Random();
+    
+    public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+        
+        System.out.println("\n" + "=".repeat(60));
+        System.out.println("🤖 WELCOME TO ADVANCED CHATBOT 2.0");
+        System.out.println("=".repeat(60));
+        System.out.println("Type 'help' for commands, 'menu' for options, or 'bye' to exit.");
+        System.out.println("-".repeat(60));
+        
+        String userInput;
+        boolean running = true;
+        
+        while (running) {
+            System.out.print("\n📝 You: ");
+            userInput = scanner.nextLine().trim();
+            
+            if (userInput.isEmpty()) {
+                System.out.println("🤖 Bot: Please say something! (Type 'help' for guidance)");
+                continue;
+            }
+            
+            conversationTurns++;
+            
+            // Check for exit commands
+            if (shouldExit(userInput)) {
+                System.out.println("🤖 Bot: " + getGoodbyeMessage());
+                running = false;
+                continue;
+            }
+            
+            // Check for special commands
+            String response = handleSpecialCommands(userInput);
+            if (response != null) {
+                System.out.println("🤖 Bot: " + response);
+                continue;
+            }
+            
+            // Get bot response based on rules with context awareness
+            response = getContextualResponse(userInput.toLowerCase());
+            System.out.println("🤖 Bot: " + response);
+            
+            // Update context based on conversation
+            updateContext(userInput, response);
+        }
+        
+        scanner.close();
+        displayConversationSummary();
+    }
+    
+    private static String getContextualResponse(String input) {
+        // Greetings with personalization
+        if (matchesPattern(input, "^(hi|hello|hey|greetings|good morning|good afternoon|good evening)")) {
+            if (userName != null) {
+                return getRandomResponse(new String[]{
+                    "Hello again, " + userName + "! 👋",
+                    "Hey " + userName + ", nice to see you back!",
+                    "Welcome back, " + userName + "! How can I help?"
+                });
+            }
+            return getRandomResponse(new String[]{
+                "Hello there! What's your name?",
+                "Hi! I'm Advanced Bot. What should I call you?",
+                "Greetings! Before we chat, may I know your name?"
+            });
+        }
+        
+        // Name handling
+        if (matchesPattern(input, "my name is|i am|i'm called|call me")) {
+            userName = extractName(input);
+            if (userName != null && !userName.isEmpty()) {
+                userContext.put("name", userName);
+                return getRandomResponse(new String[]{
+                    "Nice to meet you, " + userName + "! 😊",
+                    "Hello " + userName + "! I'll remember that.",
+                    "Great to meet you, " + userName + "! How can I assist you today?"
+                });
+            }
+        }
+        
+        // Check if we know user's name for personalized responses
+        boolean hasName = userName != null && !userName.isEmpty();
+        String namePrefix = hasName ? userName + ", " : "";
+        
+        // How are you - with memory
+        if (matchesPattern(input, "how are you|how's it going|how do you do")) {
+            return namePrefix + getRandomResponse(new String[]{
+                "I'm running smoothly! Thanks for asking. What about you?",
+                "All systems operational! How about yourself?",
+                "I'm good! Just processing some bits and bytes. And you?"
+            });
+        }
+        
+        // Time with actual time (limited capability)
+        if (matchesPattern(input, "time|what time is it|current time")) {
+            if (hasTimeAccess()) {
+                return namePrefix + "The current time is approximately " + getFormattedTime();
+            }
+            return namePrefix + "I can't access real-time data here, but you can check your device clock!";
+        }
+        
+        // Math operations
+        if (matchesPattern(input, "calculate|what is|\\d+[+\\-*/]\\d+")) {
+            return handleMathOperation(input);
+        }
+        
+        // Jokes with variety
+        if (matchesPattern(input, "joke|funny|make me laugh|tell me a joke")) {
+            return namePrefix + getRandomJoke();
+        }
+        
+        // Weather with simulated data
+        if (matchesPattern(input, "weather|temperature|raining|sunny|cold|hot")) {
+            return namePrefix + simulateWeatherResponse();
+        }
+        
+        // Feelings with empathetic responses
+        if (matchesPattern(input, "i am (sad|happy|angry|tired|bored|excited|depressed|anxious)")) {
+            return handleFeelings(input);
+        }
+        
+        // Questions about the bot
+        if (matchesPattern(input, "what can you do|your capabilities|features")) {
+            return getCapabilities();
+        }
+        
+        // Memory test
+        if (matchesPattern(input, "remember|do you remember|what's my name")) {
+            return handleMemoryCheck();
+        }
+        
+        // Fun facts
+        if (matchesPattern(input, "fact|interesting fact|tell me something")) {
+            return getRandomFact();
+        }
+        
+        // Default with learning attempt
+        return handleUnknownInput(input);
+    }
+    
+    private static String handleSpecialCommands(String input) {
+        String lowerInput = input.toLowerCase();
+        
+        switch (lowerInput) {
+            case "help":
+                return getHelpMenu();
+                
+            case "menu":
+                return getMainMenu();
+                
+            case "clear":
+                userContext.clear();
+                userName = null;
+                return "Conversation context cleared! Let's start fresh.";
+                
+            case "stats":
+                return getStatistics();
+                
+            case "reset":
+                conversationTurns = 0;
+                userContext.clear();
+                userName = null;
+                return "Bot has been reset! All memory cleared.";
+                
+            case "game":
+                return startMiniGame();
+                
+            case "tip":
+                return getRandomTip();
+                
+            case "about":
+                return "🤖 Advanced Chatbot 2.0\n" +
+                       "Version: 1.0\n" +
+                       "Features: Rule-based responses, context memory, math operations, jokes, facts\n" +
+                       "Turns in this session: " + conversationTurns;
+        }
+        
+        return null;
+    }
+    
+    private static String getHelpMenu() {
+        return "📋 AVAILABLE COMMANDS:\n" +
+               "• 'help' - Show this help menu\n" +
+               "• 'menu' - Show conversation topics\n" +
+               "• 'game' - Play a mini-game\n" +
+               "• 'tip' - Get a random tip\n" +
+               "• 'stats' - Show conversation statistics\n" +
+               "• 'clear' - Clear conversation memory\n" +
+               "• 'reset' - Reset everything\n" +
+               "• 'about' - Bot information\n" +
+               "• 'bye' - Exit the chatbot\n\n" +
+               "💡 You can also ask about:\n" +
+               "- Weather, time, jokes\n" +
+               "- Math calculations (e.g., 'what is 5+3')\n" +
+               "- Facts, feelings, or just chat!";
+    }
+    
+    private static String getMainMenu() {
+        return "🎯 CONVERSATION TOPICS:\n" +
+               "1. Greetings & Personal Info\n" +
+               "2. Time & Date queries\n" +
+               "3. Math calculations\n" +
+               "4. Jokes & Humor\n" +
+               "5. Weather information\n" +
+               "6. Fun facts\n" +
+               "7. Feelings & Emotions\n" +
+               "8. Bot capabilities\n" +
+               "\nType any question or use 'game' for a fun break!";
+    }
+    
+    private static String handleMathOperation(String input) {
+        try {
+            // Simple arithmetic detection
+            if (input.matches(".*\\d+\\s*[+]\\s*\\d+.*")) {
+                String[] numbers = input.replaceAll("[^0-9+]", "").split("\\+");
+                int a = Integer.parseInt(numbers[0]);
+                int b = Integer.parseInt(numbers[1]);
+                return a + " + " + b + " = " + (a + b);
+            }
+            else if (input.matches(".*\\d+\\s*[-]\\s*\\d+.*")) {
+                String[] numbers = input.replaceAll("[^0-9-]", "").split("-");
+                int a = Integer.parseInt(numbers[0]);
+                int b = Integer.parseInt(numbers[1]);
+                return a + " - " + b + " = " + (a - b);
+            }
+            else if (input.matches(".*\\d+\\s*[*]\\s*\\d+.*")) {
+                String[] numbers = input.replaceAll("[^0-9*]", "").split("\\*");
+                int a = Integer.parseInt(numbers[0]);
+                int b = Integer.parseInt(numbers[1]);
+                return a + " × " + b + " = " + (a * b);
+            }
+            else if (input.contains("calculate") || input.contains("what is")) {
+                return "I can do simple math! Try something like '5+3', '10-2', or '4*6'";
+            }
+        } catch (Exception e) {
+            return "I couldn't calculate that. Try simpler numbers like '8+4'";
+        }
+        return "I can help with basic math! Use +, -, or * between numbers.";
+    }
+    
+    private static String getRandomJoke() {
+        String[] jokes = {
+            "Why don't scientists trust atoms? Because they make up everything!",
+            "I told my wife she was drawing her eyebrows too high. She looked surprised!",
+            "Why did the scarecrow win an award? He was outstanding in his field!",
+            "What do you call fake spaghetti? An impasta!",
+            "Why don't eggs tell jokes? They'd crack each other up!",
+            "What do you call a bear with no teeth? A gummy bear!",
+            "I'm reading a book on anti-gravity. It's impossible to put down!",
+            "What's orange and sounds like a parrot? A carrot!",
+            "Why did the math book look so sad? It had too many problems!"
+        };
+        return jokes[random.nextInt(jokes.length)];
+    }
+    
+    private static String simulateWeatherResponse() {
+        String[] weatherTypes = {"sunny", "cloudy", "rainy", "windy", "snowy"};
+        String weather = weatherTypes[random.nextInt(weatherTypes.length)];
+        int temp = random.nextInt(30) + 10; // 10-40°C
+        
+        return "I'm simulating weather for you! It's " + weather + 
+               " with a temperature of " + temp + "°C. " +
+               getWeatherAdvice(weather);
+    }
+    
+    private static String getWeatherAdvice(String weather) {
+        switch (weather) {
+            case "sunny": return "☀️ Perfect day for outdoor activities!";
+            case "rainy": return "☔ Don't forget your umbrella!";
+            case "snowy": return "❄️ Stay warm and cozy!";
+            case "windy": return "💨 Hold onto your hat!";
+            default: return "Enjoy your day!";
+        }
+    }
+    
+    private static String handleFeelings(String input) {
+        if (input.contains("sad") || input.contains("depressed")) {
+            return getRandomResponse(new String[]{
+                "I'm sorry to hear that. Remember, it's okay to not be okay. 🌈",
+                "Sending positive vibes your way! Things will get better. 💫",
+                "Would you like to hear a joke to cheer you up?"
+            });
+        }
+        else if (input.contains("happy") || input.contains("excited")) {
+            return getRandomResponse(new String[]{
+                "That's wonderful! I'm happy for you! 🎉",
+                "Great to hear! Enjoy the moment! 😄",
+                "Spread that happiness around! ✨"
+            });
+        }
+        else if (input.contains("angry")) {
+            return "Take a deep breath. Sometimes stepping away helps. 🧘";
+        }
+        else if (input.contains("tired") || input.contains("bored")) {
+            return "How about we play a quick game? Type 'game' to try! 🎮";
+        }
+        return "Thanks for sharing how you feel. I'm here to listen! 🤗";
+    }
+    
+    private static String getCapabilities() {
+        return "I can do several things:\n" +
+               "• Remember your name and conversation context\n" +
+               "• Perform basic math calculations\n" +
+               "• Tell jokes and fun facts\n" +
+               "• Simulate weather reports\n" +
+               "• Respond to feelings empathetically\n" +
+               "• Play simple games\n" +
+               "• Track our conversation statistics";
+    }
+    
+    private static String handleMemoryCheck() {
+        if (userName != null && !userName.isEmpty()) {
+            return "Of course! You're " + userName + ". We've had " + conversationTurns + " messages so far!";
+        }
+        return "I don't know your name yet. What should I call you?";
+    }
+    
+    private static String getRandomFact() {
+        String[] facts = {
+            "Honey never spoils. Archaeologists have found honey in ancient Egyptian tombs that's over 3,000 years old and still edible!",
+            "Octopuses have three hearts. Two pump blood to the gills, and one pumps it to the rest of the body.",
+            "A day on Venus is longer than a year on Venus. It takes 243 Earth days to rotate once, but only 225 Earth days to orbit the Sun.",
+            "Bananas are berries, but strawberries aren't!",
+            "The Eiffel Tower can be 15 cm taller during the summer due to thermal expansion.",
+            "There are more possible iterations of a game of chess than there are atoms in the known universe."
+        };
+        return "💡 Fun Fact: " + facts[random.nextInt(facts.length)];
+    }
+    
+    private static String handleUnknownInput(String input) {
+        // Try to learn from unknown input
+        if (conversationTurns < 3) {
+            return "I'm still learning! Could you try asking about time, weather, or tell me your name?";
+        }
+        
+        return getRandomResponse(new String[]{
+            "That's interesting! Tell me more.",
+            "I'm not sure about that. Maybe try asking something else?",
+            "Hmm, I don't have a specific answer for that. Want to hear a joke instead?",
+            "Could you rephrase that? Or try 'help' for options."
+        });
+    }
+    
+    private static String startMiniGame() {
+        int number = random.nextInt(10) + 1; // 1-10
+        return "🎮 GUESS THE NUMBER GAME!\n" +
+               "I'm thinking of a number between 1 and 10.\n" +
+               "Take a guess! (The number is " + number + " but don't peek!)";
+    }
+    
+    private static String getRandomTip() {
+        String[] tips = {
+            "Tip: Use clear, simple questions for better responses!",
+            "Tip: I remember your name once you tell me!",
+            "Tip: Type 'menu' to see what we can talk about!",
+            "Tip: I can do math! Try 'what is 15+27'",
+            "Tip: The 'game' command starts a fun guessing game!"
+        };
+        return tips[random.nextInt(tips.length)];
+    }
+    
+    private static String getStatistics() {
+        return "📊 CONVERSATION STATS:\n" +
+               "• Messages exchanged: " + conversationTurns + "\n" +
+               "• Your name: " + (userName != null ? userName : "Not set") + "\n" +
+               "• Memory items: " + userContext.size() + "\n" +
+               "• Session: Active";
+    }
+    
+    private static String getGoodbyeMessage() {
+        String[] goodbyes = {
+            "Goodbye! Thanks for chatting with me! 👋",
+            "See you later! Hope to talk again soon! 😊",
+            "Farewell! Remember I'm here if you need me! 🌟",
+            "Bye! It was nice talking to you! 💫"
+        };
+        return goodbyes[random.nextInt(goodbyes.length)];
+    }
+    
+    // Helper methods
+    private static boolean shouldExit(String input) {
+        String lowerInput = input.toLowerCase();
+        return lowerInput.equals("bye") || lowerInput.equals("exit") || 
+               lowerInput.equals("quit") || lowerInput.equals("goodbye");
+    }
+    
+    private static boolean matchesPattern(String input, String patternString) {
+        Pattern pattern = Pattern.compile(patternString);
+        Matcher matcher = pattern.matcher(input);
+        return matcher.find();
+    }
+    
+    private static String extractName(String input) {
+        // Simple name extraction
+        input = input.replaceAll("my name is", "")
+                     .replaceAll("i am", "")
+                     .replaceAll("i'm called", "")
+                     .replaceAll("call me", "")
+                     .trim();
+        
+        // Take first word as name
+        String[] words = input.split("\\s+");
+        if (words.length > 0 && !words[0].isEmpty()) {
+            // Capitalize first letter
+            return words[0].substring(0, 1).toUpperCase() + 
+                   words[0].substring(1).toLowerCase();
+        }
+        return null;
+    }
+    
+    private static String getRandomResponse(String[] responses) {
+        return responses[random.nextInt(responses.length)];
+    }
+    
+    private static boolean hasTimeAccess() {
+        // Simulated - in real implementation would check system time
+        return true;
+    }
+    
+    private static String getFormattedTime() {
+        try {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("hh:mm a");
+            return LocalDateTime.now().format(formatter);
+        } catch (Exception e) {
+            return "unknown time (time service unavailable)";
+        }
+    }
+    
+    private static void updateContext(String userInput, String botResponse) {
+        // Store last interaction
+        userContext.put("last_input", userInput);
+        userContext.put("last_response", botResponse);
+        userContext.put("turns", String.valueOf(conversationTurns));
+    }
+    
+    private static void displayConversationSummary() {
+        System.out.println("\n" + "=".repeat(60));
+        System.out.println("📈 CONVERSATION SUMMARY");
+        System.out.println("=".repeat(60));
+        System.out.println("Total messages: " + conversationTurns);
+        if (userName != null) {
+            System.out.println("User name: " + userName);
+        }
+        System.out.println("Thank you for using Advanced Chatbot 2.0! 🚀");
+        System.out.println("=".repeat(60));
+    }
+}
